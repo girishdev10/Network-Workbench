@@ -1,0 +1,18 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Created while the app runs (may hold private files and history)
+workspace/
+audit.log
+*.log
+
+# Keys and secrets
+*.pem
+*.key
+.env
+
+# Editor and system
+.vscode/
+.DS_Store

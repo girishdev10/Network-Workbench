@@ -1,0 +1,600 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Network Workbench</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
+<style>
+:root{
+ --bg:#060d12;--panel:#0b161d;--card:#0f1f28;--ink:#d9f4ff;--mute:#6f93a3;--line:#163241;
+ --a:#00e5a0;--c:#00c3ff;--warn:#ff7a4d;--font:'Segoe UI',system-ui,sans-serif;--mono:'Consolas',monospace;--speed:1;
+ --primary-ink:#01141c;--grad1:#00e5a0;--grad2:#00c3ff;--grad3:#9b5cff;
+}
+.light{--bg:#eef4f8;--panel:#fff;--card:#fff;--ink:#0b1f2a;--mute:#4c6a7a;--line:#ccdde6;--a:#0ea36f;--c:#0078c8;--primary-ink:#ffffff}
+.reduced{--speed:0}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);display:flex;overflow:hidden}
+canvas#bg{position:fixed;inset:0;z-index:0;opacity:.55}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 11px}
+button{cursor:pointer;transition:transform calc(.15s*var(--speed)),box-shadow calc(.2s*var(--speed)),border-color calc(.2s*var(--speed));position:relative;overflow:hidden}
+button:hover{border-color:var(--c);box-shadow:0 0 16px color-mix(in srgb,var(--c) 45%,transparent);transform:translateY(-1px)}
+button:active{transform:translateY(0)}
+button.primary{background:linear-gradient(135deg,var(--grad1),var(--grad2) 55%,var(--grad3));color:var(--primary-ink);font-weight:700;border:none;background-size:200% 200%;text-shadow:0 1px 1px rgba(0,0,0,.15)}
+.light button.primary{text-shadow:0 1px 1px rgba(0,0,0,.35)}
+button.primary:hover{background-position:100% 50%;transition:background-position calc(.5s*var(--speed))}
+#hamburger{position:fixed;top:14px;left:14px;z-index:30;width:42px;height:42px;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:0}
+#hamburger span{height:2px;background:var(--ink);border-radius:2px;transition:transform calc(.25s*var(--speed)),opacity calc(.2s*var(--speed))}
+body.sidebar-open #hamburger span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+body.sidebar-open #hamburger span:nth-child(2){opacity:0}
+body.sidebar-open #hamburger span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+#overlay{position:fixed;inset:0;background:#000a;z-index:20;opacity:0;pointer-events:none;transition:opacity calc(.25s*var(--speed))}
+body.sidebar-open #overlay{opacity:1;pointer-events:auto}
+nav{position:fixed;top:0;left:0;bottom:0;width:260px;max-width:82vw;background:var(--panel);border-right:1px solid var(--line);
+ z-index:25;padding:70px 12px 14px;transform:translateX(-100%);transition:transform calc(.3s*var(--speed)) cubic-bezier(.2,.8,.2,1);
+ display:flex;flex-direction:column;gap:3px;overflow-y:auto;overflow-x:hidden;box-shadow:12px 0 40px #0008}
+body.sidebar-open nav{transform:translateX(0)}
+nav .grp{color:var(--mute);font-size:11px;letter-spacing:.06em;margin:14px 4px 2px}
+nav button{display:flex;align-items:center;gap:10px;width:100%;min-width:0;text-align:left;background:transparent;border:1px solid transparent;border-radius:8px;padding:10px 10px;white-space:normal;line-height:1.25}
+nav button span:last-child{overflow-wrap:anywhere;min-width:0}
+nav button:hover{background:var(--card)}
+nav button.on{background:var(--card);border-color:var(--c);box-shadow:inset 3px 0 var(--c),0 0 14px color-mix(in srgb,var(--c) 30%,transparent)}
+nav button .ic{width:20px;flex:none;text-align:center}
+main{flex:1;z-index:1;overflow-y:auto;height:100vh;padding:26px 26px 60px;transition:filter calc(.2s*var(--speed))}
+h1{margin:0 0 4px;font-size:22px;letter-spacing:.01em}h1 .ic{margin-right:8px}
+.sub{color:var(--mute);margin:0 0 18px}
+.view{animation:rise calc(.35s*var(--speed)) both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;transition:transform calc(.2s*var(--speed)),border-color calc(.2s*var(--speed))}
+.card:hover{transform:translateY(-3px);border-color:var(--c)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--warn);box-shadow:0 0 8px currentColor}
+.dot.on{background:var(--a)}
+#flags{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:9px;margin:12px 0}
+label.o{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:10px;color:var(--mute);display:block}
+label.o b{color:var(--ink)}
+label.o:has(:checked){border-color:var(--c);box-shadow:0 0 16px color-mix(in srgb,var(--c) 35%,transparent)}
+label.o.off{opacity:.55}
+label.o input:not([type=checkbox]){width:100%;margin-top:6px}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:9px 0}
+pre{background:var(--card);border:1px dashed var(--a);padding:11px;border-radius:10px;white-space:pre-wrap;word-break:break-all}
+#status{color:var(--mute)}#status.busy{color:var(--c)}#status.err{color:var(--warn)}
+#flow{height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--c),transparent) 0/200px;opacity:0;margin:6px 0}
+body.run #flow{opacity:1;animation:f 1s linear infinite}
+@keyframes f{to{background-position:200px}}
+#term{background:#000;padding:8px;border-radius:12px;height:340px;border:1px solid var(--line);box-shadow:0 0 0 1px #0004 inset}
+textarea#cmd{background:var(--card);border:1px dashed var(--a);padding:11px;border-radius:10px;width:100%;font-family:var(--mono);font-size:13.5px;min-height:62px;resize:vertical}
+textarea#cmd:focus{outline:none;border-style:solid;box-shadow:0 0 14px color-mix(in srgb,var(--c) 35%,transparent)}
+.note{font-size:12.5px;color:var(--mute)}
+.install{background:var(--card);border:1px solid var(--warn);border-radius:10px;padding:10px 12px;margin:8px 0}
+.install code{display:block;background:var(--bg);border-radius:7px;padding:8px;margin-top:6px;font-family:var(--mono);overflow-x:auto}
+h1{background:linear-gradient(90deg,var(--ink),var(--c));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.light h1{-webkit-text-fill-color:initial;background:none;color:var(--ink)}
+.summary{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin:10px 0}
+.summary .n{font-size:26px;font-weight:700;color:var(--c)}
+.wide{overflow:auto;max-height:280px}
+table{border-collapse:collapse;width:100%;font-size:13px}td{border-bottom:1px solid var(--line);padding:5px 8px}
+details summary{cursor:pointer;color:var(--c);margin:10px 0}
+.toggle{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px}
+@media(max-width:700px){main{padding:66px 14px 40px}}
+@media print{body>*:not(#printSheet){display:none!important}#printSheet{display:block!important}}
+#printSheet{display:none}
+@media(prefers-reduced-motion:reduce){:root{--speed:0}}
+</style>
+<canvas id="bg"></canvas>
+<button id="hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
+<div id="overlay"></div>
+<nav id="nav"></nav>
+<main id="main"></main>
+<div id="printSheet"></div>
+<script>
+const $=s=>document.querySelector(s);
+function mk(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+const token=location.hash.slice(1),H={'x-token':token};
+const SECTIONS=[["dashboard","🏠","Dashboard"],["netstat","📶","Netstat"],["netcat","🔌","Netcat"],
+ ["nc.traditional","🧩","nc.traditional"],["cryptcat","🔐","Cryptcat"],["ncat","🛰️","Ncat"],
+ ["ssh","🔑","SSH"],["scp","📁","SCP"],["tar","🗜️","Tar"],["terminal","⌨️","Terminal"],["settings","⚙️","Settings"]];
+let T={},OS='Linux',tool='dashboard',sock,log='',t0,state={},hist=[],histAt=0,manualEdit=false,prefs={theme:'dark',anim:true};
+const INSTALL={ // [debian/kali command, macOS command]
+ netstat:['sudo apt install net-tools','already on macOS (or: brew install net-tools)'],
+ netcat:['sudo apt install netcat-openbsd','brew install netcat'],
+ 'nc.traditional':['sudo apt install netcat-traditional','not packaged for Homebrew — build from source, or skip it and use netcat/ncat'],
+ cryptcat:['sudo apt install cryptcat','brew install cryptcat'],
+ ncat:['sudo apt install ncat  (or: sudo apt install nmap)','brew install nmap'],
+ ssh:['sudo apt install openssh-client','already on macOS'],
+ scp:['sudo apt install openssh-client','already on macOS'],
+ tar:['sudo apt install tar','already on macOS']};
+try{state=JSON.parse(localStorage.nb_state||'{}')}catch{}
+try{prefs=JSON.parse(localStorage.nb_prefs||'{}')||prefs}catch{}
+try{hist=JSON.parse(localStorage.nb_hist||'[]')}catch{}
+document.documentElement.className=prefs.theme=='light'?'light':'';
+document.documentElement.classList.toggle('reduced',prefs.anim===false);
+
+// ---- sidebar ----
+nav.replaceChildren(...SECTIONS.map(([k,ic,label])=>{
+ const b=mk('button',{onclick:()=>{tool=k;render();document.body.classList.remove('sidebar-open')}},mk('span',{className:'ic',textContent:ic}),mk('span',{textContent:label}));
+ b.dataset.k=k;return b}));
+hamburger.onclick=()=>document.body.classList.toggle('sidebar-open');
+overlay.onclick=()=>document.body.classList.remove('sidebar-open');
+
+// ---- animated background ----
+const cv=bg,g=cv.getContext('2d'),P=[...Array(42)].map(()=>[Math.random(),Math.random(),Math.random()*.6+.2]);
+(function anim(t=0){cv.width=innerWidth;cv.height=innerHeight;
+ if(prefs.anim===false){g.clearRect(0,0,cv.width,cv.height);return}
+ g.clearRect(0,0,cv.width,cv.height);g.fillStyle=g.strokeStyle='#00c3ff55';
+ const q=P.map(([x,y,s],i)=>[(x+t*3e-6*(s+.3))%1*cv.width,(y+Math.sin(t*4e-4+i)*0.002)*cv.height]);
+ q.forEach(([x,y],i)=>{g.beginPath();g.arc(x,y,2,0,7);g.fill();for(const [a,b] of q.slice(i+1))if(Math.hypot(a-x,b-y)<120){g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke()}});
+ requestAnimationFrame(anim)})();
+
+// ---- shared terminal (one instance, reused by every running view) ----
+const term=new Terminal({rows:18,convertEol:true,scrollback:6000,theme:{background:'#000'}});
+let termMounted=null;
+function mountTerm(host){if(termMounted===host)return;term.open(host);termMounted=host;fit()}
+function fit(){if(!termMounted)return;const c=Math.max(30,Math.floor(termMounted.clientWidth/9.2));term.resize(c,18);sock?.readyState==1&&sock.send(JSON.stringify({size:[18,c]}))}
+onresize=fit;
+term.onData(d=>sock?.readyState==1&&sock.send(JSON.stringify({input:d})));
+
+const NET=['netcat','nc.traditional','cryptcat','ncat'];
+const POS={ssh:['user@host'],scp:['source (file, or user@host:path)','destination'],tar:['folder or files']};
+function isNet(){return NET.includes(tool)}
+function S(key){const k=key??(tool+(isNet()?mode():''));return state[k]??={f:(isNet()&&mode()=='listener')?{'-l':''}:{},p:[]}}
+function mode(){return $('#mode')?.value||'client'}
+function installCard(k){
+ const pair=INSTALL[k];if(!pair)return null;
+ const cmd=OS=='Darwin'?pair[1]:pair[0];
+ const box=mk('div',{className:'install'},
+  mk('b',{textContent:'Not installed — install it yourself (this app will not run installer commands for you):'}),
+  mk('code',{textContent:cmd}),
+  mk('button',{textContent:'Copy install command',onclick:()=>navigator.clipboard.writeText(cmd)}));
+ return box;
+}
+
+function render(){
+ [...nav.children].forEach(b=>b.classList.toggle('on',b.dataset.k==tool));
+ main.replaceChildren(mk('div',{className:'view',id:'v'}));
+ const v=$('#v');
+ if(tool=='dashboard') return dashboard(v);
+ if(tool=='settings') return settingsView(v);
+ if(tool=='terminal') return terminalView(v);
+ return toolView(v);
+}
+
+// ---- dashboard ----
+async function dashboard(v){
+ v.append(mk('h1',{textContent:'🏠 Dashboard'}),mk('p',{className:'sub',textContent:'Overview of installed tools, recent runs and quick launches.'}));
+ const grid=mk('div',{className:'grid'});v.append(grid);
+ for(const [k,ic,label] of SECTIONS.filter(s=>!['dashboard','terminal','settings'].includes(s[0]))){
+  const info=T[k]||{};
+  const c=mk('div',{className:'card'},
+   mk('div',{},mk('span',{className:'dot'+(info.path?' on':'')}),mk('b',{textContent:label})),
+   mk('p',{style:'color:var(--mute);margin:8px 0',textContent:info.path?('Installed at '+info.path):'Not installed'}),
+   mk('button',{className:'primary',textContent:'Open',onclick:()=>{tool=k;render()}}));
+  if(!info.path){const ic=installCard(k);if(ic)c.append(ic)}
+  grid.append(c);
+ }
+ const act=mk('div',{className:'card'},mk('b',{textContent:'Recent activity'}),mk('button',{textContent:'Clear history',style:'float:right',onclick:async()=>{if((await fetch('/api/history/clear',{method:'POST',headers:H})).ok)act.remove()}}));
+ v.append(act);
+ try{const j=await (await fetch('/api/activity',{headers:H})).json();
+  if(!j.lines.length)act.remove();
+  act.append(...(j.lines.length?j.lines.reverse().map(l=>mk('div',{style:'font-family:var(--mono);font-size:12px;color:var(--mute);margin-top:6px',textContent:l})):[mk('p',{style:'color:var(--mute)',textContent:'Nothing run yet.'})]))}
+ catch{act.append(mk('p',{style:'color:var(--mute)',textContent:'Could not load activity.'}))}
+}
+
+// ---- settings ----
+function settingsView(v){
+ v.append(mk('h1',{textContent:'⚙️ Settings'}));
+ const themeRow=mk('div',{className:'row'},
+  mk('span',{textContent:'Theme'}),
+  mk('button',{textContent:'Dark',onclick:()=>setTheme('dark')}),
+  mk('button',{textContent:'Light',onclick:()=>setTheme('light')}));
+ const animRow=mk('label',{className:'toggle'},mk('input',{type:'checkbox',checked:prefs.anim!==false,onchange:e=>{prefs.anim=e.target.checked;save();document.documentElement.classList.toggle('reduced',!e.target.checked)}}),mk('span',{textContent:'Animations and background effects'}));
+ v.append(mk('div',{className:'card'},mk('b',{textContent:'Appearance'}),themeRow,animRow));
+ v.append(mk('div',{className:'card'},mk('b',{textContent:'Export'}),mk('p',{style:'color:var(--mute)',textContent:'Builds a printable report from the last command you ran, with its summary and raw output.'}),
+  mk('button',{className:'primary',textContent:'Download report (PDF)',onclick:exportReport})));
+ v.append(mk('div',{className:'card'},mk('b',{textContent:'Data'}),mk('p',{style:'color:var(--mute)',textContent:'Saved configurations and command history live only in this browser.'}),
+  mk('button',{textContent:'Clear saved configurations and history',onclick:()=>{localStorage.removeItem('nb_state');localStorage.removeItem('nb_hist');state={};hist=[];status.textContent='Cleared.'}})));
+}
+function setTheme(t){prefs.theme=t;document.documentElement.className=t=='light'?'light':'';document.documentElement.classList.toggle('reduced',prefs.anim===false);save()}
+function save(){localStorage.nb_prefs=JSON.stringify(prefs)}
+function exportReport(){
+ printSheet.innerHTML=`<h2>⌁ Network Workbench report</h2><p>${new Date().toLocaleString()}</p><h3>Command</h3><pre>${(window.lastCmd||'(none run yet)').replace(/</g,'&lt;')}</pre><h3>Summary</h3><div>${window.lastSummary?.innerHTML||'(none)'}</div><h3>Raw output</h3><pre>${(log||'(none)').replace(/</g,'&lt;')}</pre>`;
+ print();
+}
+
+// ---- terminal (free-text, restricted to the allowlisted tools) ----
+function terminalView(v){
+ v.append(mk('h1',{textContent:'⌨️ Terminal'}),mk('p',{className:'sub',textContent:'Pick an installed tool, then type its arguments exactly as you would on a command line. Shell operators ( ; | & $ ` > < ) are not available here — only that one program ever runs.'}));
+ const sel=mk('select',{},...Object.keys(T).filter(k=>k!='tar').map(k=>mk('option',{value:k,textContent:k})));
+ const input=mk('input',{style:'flex:1;min-width:260px;font-family:var(--mono)',placeholder:'arguments, e.g. -lvp 4444'});
+ input.onkeydown=e=>{
+  if(e.key=='Enter'){runRaw(sel.value,input.value)}
+  if(e.key=='ArrowUp'){histAt=Math.min(hist.length-1,histAt+1);input.value=hist[hist.length-1-histAt]||'';e.preventDefault()}
+  if(e.key=='ArrowDown'){histAt=Math.max(-1,histAt-1);input.value=histAt<0?'':hist[hist.length-1-histAt]||'';e.preventDefault()}};
+ v.append(mk('div',{className:'row'},sel,input,
+  mk('button',{className:'primary',textContent:'Run',onclick:()=>runRaw(sel.value,input.value)}),
+  mk('button',{textContent:'Ctrl+C',onclick:()=>sock?.readyState==1&&sock.send(JSON.stringify({input:'\u0003'}))}),
+  mk('button',{textContent:'Clear screen',onclick:()=>term.clear()}),
+  mk('button',{textContent:'Stop',onclick:stopRun})));
+ v.append(mk('div',{id:'flow'}),mk('div',{id:'term'}),mk('div',{className:'row'},mk('span',{id:'status',textContent:'Ready'})));
+ mountTerm($('#term'));
+}
+function runRaw(t,raw){
+ if(!raw.trim())return;
+ hist.push(raw);hist=hist.slice(-50);histAt=-1;try{localStorage.nb_hist=JSON.stringify(hist)}catch{}
+ start({tool:t,raw},t+' '+raw);
+}
+
+// ---- structured tool builder (netstat / netcat family / ssh / scp / tar) ----
+function toolView(v){
+ const info=T[tool]||{flags:[]};
+ v.append(mk('h1',{textContent:tool}),mk('p',{className:'sub',textContent:info.path?('Found at '+info.path):'Not installed — install it to run commands here.'}));
+ if(!info.path){const ic=installCard(tool);if(ic)v.append(ic)}
+ const top=mk('div',{className:'row'});
+ if(isNet()){const m=mk('select',{id:'mode'},mk('option',{value:'client',textContent:'Client'}),mk('option',{value:'listener',textContent:'Listener'}));m.onchange=()=>drawFlags();top.append(m)}
+ const find=mk('input',{placeholder:'Search flags',oninput:drawFlags});
+ top.append(find,mk('button',{textContent:'Restore defaults',onclick:()=>{delete state[tool+(isNet()?mode():'')];manualEdit=false;drawFlags()}}));
+ v.append(top);
+ v.append(mk('div',{id:'flags'}));
+ v.append(mk('div',{className:'row',id:'pos'}));
+ if(NET.includes(tool)||tool=='scp'){
+  v.append(mk('div',{className:'row'},
+   mk('input',{type:'file',id:'ffiles',multiple:true,hidden:true,onchange:e=>send([...e.target.files].map(x=>[x,x.webkitRelativePath||x.name]))}),
+   mk('input',{type:'file',id:'ffolder',webkitdirectory:true,hidden:true,onchange:e=>send([...e.target.files].map(x=>[x,x.webkitRelativePath||x.name]))}),
+   mk('button',{textContent:'Choose files',onclick:()=>$('#ffiles').click()}),
+   mk('button',{textContent:'Choose folder',onclick:()=>$('#ffolder').click()}),
+   mk('button',{textContent:'Safe extract archive',onclick:unpack}),
+   mk('span',{id:'drop',style:'color:var(--mute)',textContent:'or drop files/folders here'})));
+  v.append(mk('div',{className:'row'},mk('input',{id:'infile',placeholder:'Send file (workspace path)'}),mk('input',{id:'outfile',placeholder:'Save received as'})));
+ }
+ if(tool=='netstat') v.append(mk('label',{className:'toggle'},mk('input',{type:'checkbox',id:'sudo',onchange:()=>cmdPreview()}),mk('span',{textContent:'Use sudo'})));
+ manualEdit=false;
+ const box=mk('textarea',{id:'cmd',rows:2,oninput:()=>{manualEdit=true}});
+ v.append(mk('p',{className:'note',textContent:'The flag cards below build this command for you — or just type straight into it; your edits are kept until you click Restore defaults.'}),box);
+ v.append(mk('div',{className:'row'},
+  mk('button',{className:'primary',textContent:'Execute command',onclick:runBuilt}),
+  mk('button',{textContent:'Copy',onclick:()=>navigator.clipboard.writeText($('#cmd').value)}),
+  mk('button',{textContent:'Stop',onclick:stopRun}),
+  mk('span',{id:'status',textContent:'Ready'})));
+ v.append(mk('div',{id:'flow'}));
+ v.append(mk('div',{id:'summaryHost'}));
+ v.append(mk('details',{open:true},mk('summary',{textContent:'Raw terminal output'}),mk('div',{id:'term'})));
+ v.append(mk('div',{className:'row'},mk('input',{id:'filter',placeholder:'Filter table rows',oninput:drawTable}),mk('button',{textContent:'Download log',onclick:()=>mk('a',{href:URL.createObjectURL(new Blob([log])),download:'terminal.log'}).click()})));
+ v.append(mk('div',{className:'wide',id:'table'}));
+ mountTerm($('#term'));
+ drawFlags();
+ ondragover=e=>e.preventDefault();ondrop=async e=>{e.preventDefault();const es=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry()).filter(Boolean),out=[];for(const x of es)await walk(x,'',out);send(out)};
+}
+function drawFlags(){
+ const s=S(),info=T[tool]||{flags:[]},find=($('input[placeholder="Search flags"]')?.value||'').toLowerCase();
+ $('#flags').replaceChildren(...info.flags.filter(x=>x.join(' ').toLowerCase().includes(find)).map(([fl,d,arg])=>{
+  const disabled=arg=='disabled';
+  const c=mk('input',{type:'checkbox',checked:fl in s.f,disabled,onchange:()=>{c.checked?s.f[fl]='':delete s.f[fl];drawFlags()}});
+  const l=mk('label',{className:'o'+(disabled?' off':'')},c,mk('b',{textContent:' '+fl}),mk('div',{textContent:d}));
+  if(arg&&!disabled&&fl in s.f){const i=mk('input',{value:s.f[fl],placeholder:arg,type:arg=='secret'?'password':'text',oninput:()=>{s.f[fl]=i.value;cmdPreview()}});l.append(i)}
+  return l}));
+ $('#pos').replaceChildren(...(POS[tool]??(isNet()?(mode()=='listener'?['port (omit if using -p)']:['host or IP','port']):[])).map((h,n)=>{
+  const i=mk('input',{placeholder:h,value:s.p[n]||''});i.oninput=()=>{s.p[n]=i.value;cmdPreview()};return i}));
+ cmdPreview();
+}
+function cmdPreview(){
+ const s=S(),q=v=>/[\s*'"]/.test(v)?JSON.stringify(v):v;
+ const sudo=$('#sudo')?.checked;
+ const box=$('#cmd');
+ // the key has to be real text here (not masked) because this box is what actually gets executed
+ if(box&&!manualEdit)
+  box.value=(sudo?'sudo ':'')+tool+' '+Object.entries(s.f).map(([k,v])=>k+(v?' '+q(v):'')).join(' ')+' '+s.p.join(' ');
+ $('#keyWarn')?.remove();
+ if(tool=='cryptcat'&&s.f['-k']) box?.closest('.view')?.insertBefore(mk('p',{id:'keyWarn',className:'note',style:'color:var(--warn)',textContent:'The shared key above is in plain text in this command box — avoid screen-sharing this page while it\u2019s filled in.'}),box);
+ const safe=JSON.parse(JSON.stringify(state));for(const k in safe)if(k.startsWith('cryptcat'))delete safe[k].f['-k'];
+ try{localStorage.nb_state=JSON.stringify(safe)}catch{}
+}
+function runBuilt(){
+ const text=$('#cmd').value.trim();
+ const sudo=/^sudo\s+/.test(text);
+ let rest=text.replace(/^sudo\s+/,'');
+ if(rest.startsWith(tool+' ')) rest=rest.slice(tool.length+1);
+ else if(rest===tool) rest='';
+ start({tool,raw:rest,sudo},text);
+}
+
+// ---- execution ----
+function start(req,cmdText){
+ sock?.close();term.reset();log='';t0=Date.now();window.lastCmd=cmdText;window.lastSummary=null;
+ const me=sock=new WebSocket(`ws://${location.host}/ws`);me.binaryType='arraybuffer';const dec=new TextDecoder;
+ me.onopen=()=>{document.body.classList.add('run');setStatus('Running','busy');term.writeln('$ '+cmdText);me.send(JSON.stringify({token,...req}));fit();term.focus()};
+ me.onmessage=e=>{
+  if(me!=sock)return;
+  if(typeof e.data!='string'){const x=dec.decode(e.data,{stream:true});log+=x;term.write(x);if($('#table'))drawTable();summarize();return}
+  const m=JSON.parse(e.data);
+  if(m.error){setStatus('Error: '+m.error,'err');term.writeln('\x1b[31m'+m.error+'\x1b[0m')}
+  else setStatus(`Exit ${m.exit} after ${((Date.now()-t0)/1000).toFixed(1)} s`,m.exit?'err':'');
+ };
+ me.onclose=()=>{if(me==sock){document.body.classList.remove('run');if($('#status')?.textContent=='Running')setStatus('Stopped','err')}};
+}
+function stopRun(){sock?.close();document.body.classList.remove('run');setStatus('Stopped','err')}
+function setStatus(t,cls=''){const s=$('#status');if(s){s.textContent=t;s.className=cls}}
+
+function summarize(){
+ const host=$('#summaryHost');if(!host)return;window.lastSummary=host;
+ const clean=log.replace(/\x1b\[[0-9;]*m/g,'');
+ const lines=clean.split(/\r?\n/).filter(Boolean);
+ const established=lines.filter(l=>/ESTABLISHED/.test(l)).length,listening=lines.filter(l=>/LISTEN/.test(l)).length;
+ const tcp=lines.filter(l=>/^tcp/i.test(l)).length,udp=lines.filter(l=>/^udp/i.test(l)).length;
+ const conn=/connect to|connection (refused|reset)|timed out|succeeded/i.test(clean);
+ const err=/refused|no route|timed out|permission denied|command not found|not found/i.test(clean);
+ const cards=[];
+ if(tool=='netstat'){cards.push(['Lines',lines.length],['TCP rows',tcp],['UDP rows',udp],['Listening',listening],['Established',established])}
+ else if(NET.includes(tool)){cards.push(['Lines of output',lines.length],['Looks connected',conn&&!err?'Yes':'Unclear'],['Looks like an error',err?'Yes':'No'])}
+ else if(tool=='ssh'||tool=='scp'){cards.push(['Lines of output',lines.length],['Looks like an error',err?'Yes':'No'])}
+ else{cards.push(['Lines of output',lines.length])}
+ host.replaceChildren(mk('b',{textContent:'Summary'}),mk('div',{className:'summary'},...cards.map(([k,v])=>mk('div',{className:'card'},mk('div',{className:'n',textContent:String(v)}),mk('div',{style:'color:var(--mute)',textContent:k})))));
+}
+function drawTable(){
+ const t=$('#table');if(!t)return;
+ const rows=log.replace(/\x1b\[[0-9;]*m/g,'').split(/\r?\n/).filter(l=>/^(tcp|udp|\d+\.|default|0\.0|[a-z]+\d)/i.test(l)&&l.toLowerCase().includes(($('#filter')?.value||'').toLowerCase()));
+ t.replaceChildren(mk('table',{},...rows.slice(0,400).map(r=>mk('tr',{},...r.trim().split(/\s+/).map(c=>mk('td',{textContent:c}))))));
+}
+
+// ---- file upload / drag-drop (netcat family + scp) ----
+async function post(url,body){const r=await fetch(url,{method:'POST',headers:H,body}),j=await r.json();if(!r.ok)throw Error(j.detail);return j}
+async function send(list){if(!list.length)return;const d=new FormData,names=[];for(const [file,path] of list){d.append('files',file);names.push(path)}d.append('paths',JSON.stringify(names));
+ setStatus('Uploading and packaging…','busy');
+ try{const j=await post('/api/upload',d);$('#infile').value=j.path;if(tool=='scp'){S().p[0]=j.path;drawFlags()}setStatus(`Ready: ${j.path} (${(j.size/1024).toFixed(1)} KB)`)}catch(e){setStatus(e.message,'err')}}
+async function walk(e,p,out){if(e.isFile)out.push([await new Promise((a,b)=>e.file(a,b)),p+e.name]);else{const r=e.createReader();let batch;do{batch=await new Promise((a,b)=>r.readEntries(a,b));for(const c of batch)await walk(c,p+e.name+'/',out)}while(batch.length)}}
+async function unpack(){const d=new FormData();d.append('name',$('#outfile').value||$('#infile').value);try{setStatus('Extracted to '+(await post('/api/extract',d)).path)}catch(e){setStatus(e.message,'err')}}
+
+</script>
+<style>
+:root{--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+#term{height:auto;padding:0;border:0;background:none}
+body:not(.sidebar-open) nav{box-shadow:none}
+main{padding-left:76px}
+h1{font-size:30px}
+nav{padding-top:64px;gap:1px}nav button{padding:7px 10px;flex:none}nav .ic{filter:saturate(1.4)}
+.grid{align-items:start;margin-bottom:16px}
+.grid .card{position:relative;overflow:hidden;--h:190}
+.grid .card::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,hsl(var(--h) 90% 55%),hsl(calc(var(--h) + 70) 90% 62%))}
+.grid .card:hover{box-shadow:0 10px 30px hsl(var(--h) 90% 55%/.3)}
+.grid .ico{font-size:30px;margin:2px 0 8px}
+.hero{display:flex;gap:22px;align-items:center;padding:20px;border-radius:18px;margin:12px 0 16px;color:#eafaff;background:linear-gradient(120deg,#08283a,#1b1b4d 60%,#3a1450)}
+.radar{width:96px;height:96px;flex:none;border-radius:50%;border:1px solid #00e5a077;background:conic-gradient(#00e5a0aa,transparent 25%),repeating-radial-gradient(circle,transparent 0 15px,#00e5a044 16px);animation:spin 3s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hero b{font-size:36px;color:#00e5a0}
+.tbox{background:#05080d;border:1px solid #1f3a4d;border-radius:14px;overflow:hidden;box-shadow:0 14px 34px #0005;margin:8px 0}
+.tbar{display:flex;gap:7px;align-items:center;padding:8px 12px;background:#101b26;color:#9fc3d6;font:12px var(--mono)}
+.tbar i{width:11px;height:11px;border-radius:50%;background:#ff5f57}.tbar i+i{background:#febc2e}.tbar i+i+i{background:#28c840}
+.thost{height:360px;padding:8px}.big .thost{height:62vh}
+.sec h3{margin:18px 0 6px}
+.tw{overflow:auto;max-height:440px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tw table{font:13px var(--mono)}
+.tw th{position:sticky;top:0;background:var(--panel);text-align:left;padding:9px;vertical-align:top;border-bottom:3px solid hsl(var(--h) 85% 55%);min-width:110px}
+.tw th small{display:block;font:400 11px var(--font);color:var(--mute);margin-top:3px}
+.tw td{padding:7px 9px;white-space:nowrap}.tw tr:hover td{background:color-mix(in srgb,var(--c) 12%,transparent)}
+.tw tr.in{animation:rise calc(.35s*var(--speed)) both}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;background:hsl(var(--h) 85% 50%/.18);border:1px solid hsl(var(--h) 85% 50%/.6)}
+.bars{display:grid;gap:6px;margin:10px 0}.bar{display:grid;grid-template-columns:110px 1fr 40px;gap:8px;align-items:center}
+.bar s{display:block;height:12px;border-radius:9px;text-decoration:none;background:linear-gradient(90deg,#00e5a0,#00c3ff,#9b5cff);animation:grow calc(.7s*var(--speed)) both;transform-origin:left}
+@keyframes grow{from{transform:scaleX(0)}}
+.summary .card{border-top:4px solid #00c3ff}.summary .card:nth-child(2){border-top-color:#00e5a0}.summary .card:nth-child(3){border-top-color:#9b5cff}
+</style>
+<script>
+// xterm can only be opened once, so keep one host element per terminal and move it between pages
+const termHost=mk('div',{className:'thost'});let opened=false;
+function fitTo(x,h,ws){if(!h.clientWidth||!h.clientHeight)return;const c=Math.max(30,Math.floor((h.clientWidth-30)/9.1)),r=Math.max(8,Math.floor((h.clientHeight-16)/17));x.resize(c,r);ws?.readyState==1&&ws.send(JSON.stringify({size:[r,c]}))}
+function frame(title,host,cls=''){return mk('div',{className:'tbox '+cls},mk('div',{className:'tbar'},mk('i'),mk('i'),mk('i'),mk('span',{textContent:title})),host)}
+function mountTerm(slot){slot.replaceChildren(frame('Command output',termHost));if(!opened){term.open(termHost);opened=true}requestAnimationFrame(fit)}
+function fit(){fitTo(term,termHost,sock);if(shell)fitTo(shell,shellHost,shellWs)}
+onresize=fit;
+document.addEventListener('toggle',()=>requestAnimationFrame(fit),true);
+
+// real interactive shell
+let shell,shellWs;const shellHost=mk('div',{className:'thost'});
+function connectShell(){
+ shellWs?.close();shell.reset();
+ const ws=shellWs=new WebSocket(`ws://${location.host}/ws`);ws.binaryType='arraybuffer';
+ ws.onopen=()=>{ws.send(JSON.stringify({token,tool:'shell'}));fitTo(shell,shellHost,ws);shell.focus()};
+ ws.onmessage=e=>{if(ws!=shellWs)return;if(typeof e.data!='string')return shell.write(new Uint8Array(e.data));const m=JSON.parse(e.data);shell.writeln('\r\n'+(m.error||'Shell ended. Press New session.'))};
+}
+function terminalView(v){
+ v.append(mk('h1',{textContent:'⌨️ Terminal'}),mk('p',{className:'sub',textContent:'A real shell on this computer: ls, cd, pipes and Ctrl+C work as usual. Commands run with your user’s permissions.'}),
+  mk('div',{className:'row'},mk('button',{className:'primary',textContent:'New session',onclick:connectShell}),mk('button',{textContent:'Clear screen',onclick:()=>{shell.clear();shell.focus()}})),
+  frame('Shell (starts in the workspace folder)',shellHost,'big'));
+ if(!shell){shell=new Terminal({cursorBlink:true,scrollback:6000,theme:{background:'#05080d',cursor:'#00e5a0'}});shell.open(shellHost);shell.onData(d=>shellWs?.readyState==1&&shellWs.send(JSON.stringify({input:d})));connectShell()}
+ requestAnimationFrame(()=>{fitTo(shell,shellHost,shellWs);shell.focus()});
+}
+
+// readable results
+const HELP={Destination:['Going to','Network or device the route reaches; “default” means everything else'],Gateway:['Sent through','Next hop, usually your router'],Flags:['Route flags','U up, G via gateway, H single host, S static'],Netif:['Interface','Network adapter used (en0 is often Wi-Fi)'],Iface:['Interface','Network adapter used'],Name:['Interface','Network adapter name'],Expire:['Expires in','Seconds until the entry is forgotten'],Genmask:['Netmask','Size of the network'],Proto:['Protocol','TCP, UDP or local socket'],'Recv-Q':['Waiting in','Bytes received, not yet read'],'Send-Q':['Waiting out','Bytes sent, not yet confirmed'],'Local_Address':['This computer','Address and port on your side'],'Foreign_Address':['Other side','Remote address and port'],'(state)':['State','LISTEN waits, ESTABLISHED is connected'],State:['State','LISTEN waits, ESTABLISHED is connected'],'PID/Program_name':['Program','Process ID and name'],Mtu:['Max packet','Largest packet in bytes'],MTU:['Max packet','Largest packet in bytes'],Network:['Network','Network the interface belongs to'],Address:['Address','IP or hardware address'],Ipkts:['Packets in','Received'],Opkts:['Packets out','Sent'],Ierrs:['Errors in','Receive errors'],Oerrs:['Errors out','Send errors'],Coll:['Collisions','Packet collisions']};
+const clean=()=>log.replace(/\x1b\[[0-9;?]*[A-Za-z]/g,'');
+function parse(){
+ const out=[];let sec,title='Results';
+ for(const raw of clean().split(/\r?\n/)){
+  const l=raw.trim();if(!l||l.startsWith('$ '))continue;
+  if(/^(Internet6?:|Active |Kernel |Routing tables?$)/.test(l)){title={'Internet:':'IPv4 routes','Internet6:':'IPv6 routes'}[l]||l;sec=null;continue}
+  if(/^(Destination|Proto|Name|Iface|Address)\s/.test(l)){out.push(sec={title,head:l.replace(/(Local|Foreign) Address/g,'$1_Address').replace('PID/Program name','PID/Program_name').split(/\s+/),rows:[]});continue}
+  if(!sec)continue;
+  const c=l.replace(/\[[^\]]*\]/g,m=>m.replace(/\s/g,'')).split(/\s+/),h=sec.head;
+  if(c.length<2)continue;
+  const st=h.findIndex(x=>/state/i.test(x));
+  if(/^udp/.test(c[0])&&st>=0&&c[st]&&!/^[A-Z_0-9]+$/.test(c[st]))c.splice(st,0,'');
+  if(h[0]=='Name'&&c.length<h.length&&h.includes('Address'))c.splice(h.indexOf('Address'),0,'');
+  if(c.length>h.length)c.push(c.splice(h.length-1).join(' '));
+  while(c.length<h.length)c.push('');
+  sec.rows.push(c);
+ }
+ return out.filter(s=>s.rows.length);
+}
+const HUE=[190,155,265,35,330,210];
+function cell(k,v){
+ const s=/ESTABLISHED/.test(v)?150:/LISTEN/.test(v)?200:/WAIT|CLOSE|SYN/.test(v)?35:v=='default'?290:/Flags/.test(k)?265:null;
+ const td=mk('td');if(s===null)td.textContent=v||'—';else td.append(mk('span',{className:'chip',textContent:v,style:'--h:'+s}));return td;
+}
+let seen=0,queued=false;
+function drawTable(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;paint()})}
+function paint(){
+ const t=$('#table');if(!t)return;t.className='';
+ const q=($('#filter')?.value||'').toLowerCase(),secs=tool=='netstat'?parse():[];
+ let n=0;
+ const nodes=secs.map(s=>{const rows=s.rows.filter(r=>r.join(' ').toLowerCase().includes(q));
+  return mk('div',{className:'sec'},mk('h3',{textContent:`${s.title} (${rows.length})`}),mk('div',{className:'tw'},mk('table',{},
+   mk('tr',{},...s.head.map((h,i)=>{const [a,b]=HELP[h]||[h,''];return mk('th',{style:'--h:'+HUE[i%6],title:h},a,mk('small',{textContent:b}))})),
+   ...rows.slice(0,400).map(r=>mk('tr',{className:n++>=seen?'in':''},...r.map((v,i)=>cell(s.head[i],v)))))))});
+ if(!nodes.length){const ls=clean().split(/\r?\n/).filter(l=>l.trim()&&!l.startsWith('$ ')&&l.toLowerCase().includes(q)).slice(-200);
+  if(ls.length)nodes.push(mk('div',{className:'sec'},mk('h3',{textContent:'Messages'}),mk('div',{className:'tw'},mk('table',{},...ls.map(l=>mk('tr',{},mk('td',{},mk('span',{className:'chip',style:'--h:'+(/refused|denied|error|timed out|failed|no route/i.test(l)?5:/succeeded|connected|open/i.test(l)?150:205),textContent:l.trim()}))))))))}
+ seen=n;t.replaceChildren(...nodes);
+}
+const oldSummarize=summarize;
+summarize=function(){
+ const host=$('#summaryHost');if(!host)return;
+ if(tool!='netstat')return oldSummarize();
+ window.lastSummary=host;
+ const secs=parse(),rows=secs.flatMap(s=>s.rows.map(r=>Object.fromEntries(s.head.map((h,i)=>[h,r[i]]))));
+ const route=secs.some(s=>s.head[0]=='Destination');
+ const count=f=>rows.reduce((m,r)=>{const k=f(r);if(k)m[k]=(m[k]||0)+1;return m},{});
+ const by=Object.entries(count(r=>route?(r.Netif||r.Iface):(r['(state)']||r.State||r.Proto))).sort((a,b)=>b[1]-a[1]).slice(0,6);
+ const gw=rows.find(r=>/^(default|0\.0\.0\.0)$/.test(r.Destination))?.Gateway;
+ const cards=route?[['Your router (default gateway)',gw||'none'],['Routes',rows.length],['Interfaces in use',by.length]]
+  :[['Rows',rows.length],['Listening',rows.filter(r=>/LISTEN/.test(Object.values(r))).length],['Connected',rows.filter(r=>/ESTABLISHED/.test(Object.values(r))).length]];
+ const max=by[0]?.[1]||1;
+ host.replaceChildren(mk('div',{className:'summary'},...cards.map(([k,v])=>mk('div',{className:'card'},mk('div',{className:'n',textContent:v}),mk('div',{textContent:k})))),
+  mk('b',{textContent:route?'Routes per interface':'Rows by state or protocol'}),mk('div',{className:'bars'},...by.map(([k,v])=>mk('div',{className:'bar'},mk('span',{textContent:k}),mk('s',{style:`width:${v/max*100}%`}),mk('span',{textContent:v})))));
+};
+const oldStart=start;start=function(...a){seen=0;oldStart(...a);$('#table')?.replaceChildren();$('#summaryHost')?.replaceChildren()};
+const oldDash=dashboard;
+dashboard=function(v){
+ oldDash(v); // cards are built before its first await
+ const cards=[...v.querySelectorAll('.grid .card')],ready=cards.filter(c=>c.querySelector('.dot.on')).length;
+ cards.forEach((c,i)=>{const s=SECTIONS[i+1];c.style.setProperty('--h',[190,155,265,35,330,210,100,15][i%8]);c.prepend(mk('div',{className:'ico',textContent:s[1]}))});
+ v.querySelector('.grid').before(mk('div',{className:'hero'},mk('div',{className:'radar'}),mk('div',{},mk('b',{textContent:`${ready} of ${cards.length}`}),mk('div',{textContent:'tools ready on this computer'}))));
+};
+</script>
+<style>
+.xterm-viewport{scrollbar-width:thin;scrollbar-color:#2b4a5e transparent}
+#pick{position:fixed;z-index:40;max-height:280px;overflow:auto;background:var(--panel);border:1px solid var(--c);border-radius:10px;box-shadow:0 12px 30px #0006;font:13px var(--mono)}
+#pick div{padding:7px 11px;cursor:pointer}#pick div:hover{background:var(--card)}#pick .cwd{position:sticky;top:0;background:var(--panel);color:var(--mute);cursor:default;border-bottom:1px solid var(--line)}
+.job{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0}.job code{flex:1;min-width:220px;word-break:break-all}
+.live{width:11px;height:11px;border-radius:50%;background:var(--a);animation:pulse 1s infinite alternate}@keyframes pulse{to{box-shadow:0 0 0 6px transparent;opacity:.4}from{box-shadow:0 0 0 0 var(--a)}}
+.rootbar{background:#b3261e;color:#fff;border-radius:10px;padding:8px 12px;margin:8px 0}
+</style>
+<script>
+let ROOTED=false,WSL=false;const current={};
+const api=(u,o={})=>fetch(u,{headers:H,...o}).then(r=>r.json());
+const stopJob=id=>api(`/api/jobs/${id}/stop`,{method:'POST'});
+function wipe(){log='';seen=0;term.reset();$('#table')?.replaceChildren();$('#summaryHost')?.replaceChildren()}
+function detach(){if(sock){sock.onmessage=sock.onclose=null;sock.close();sock=null}document.body.classList.remove('run')}
+function attach(req){
+ detach();wipe();const page=tool,me=sock=new WebSocket(`ws://${location.host}/ws`),dec=new TextDecoder;me.binaryType='arraybuffer';
+ me.onopen=()=>{me.send(JSON.stringify({token,...req}));fit();term.focus()};
+ me.onmessage=e=>{
+  if(typeof e.data!='string'){const x=dec.decode(e.data,{stream:true});log+=x;term.write(x);drawTable();summarize();return}
+  const m=JSON.parse(e.data);
+  if(m.job){current[page]=m.job;document.body.classList.add('run');setStatus('Running','busy');fit()}
+  else{document.body.classList.remove('run');if(m.error){setStatus('Error: '+m.error,'err');term.writeln('\x1b[31m'+m.error+'\x1b[0m')}else setStatus(`Exit ${m.exit} after ${m.secs} s`,m.exit?'err':'')}
+ };
+}
+start=function(req,text){window.lastCmd=text;
+ for(const k of ['infile','outfile']){const v=$('#'+k)?.value.trim();if(v)req[k]=v}
+ attach(req)};
+stopRun=function(){if(current[tool])stopJob(current[tool])};
+
+connectShell=async function(id){
+ if(typeof id!='number'){id=null;if(current.terminal)await stopJob(current.terminal)}
+ if(shellWs){shellWs.onmessage=null;shellWs.close()}shell.reset();
+ const ws=shellWs=new WebSocket(`ws://${location.host}/ws`);ws.binaryType='arraybuffer';
+ ws.onopen=()=>{ws.send(JSON.stringify(id?{token,attach:id}:{token,tool:'shell'}));fitTo(shell,shellHost,ws);shell.focus()};
+ ws.onmessage=e=>{if(typeof e.data!='string')return shell.write(new Uint8Array(e.data));const m=JSON.parse(e.data);if(m.job){current.terminal=m.job;fitTo(shell,shellHost,ws)}else shell.writeln('\r\n'+(m.error||'Shell ended. Press New session.'))};
+};
+
+const oldRender=render;
+render=function(){
+ detach();hidePick();
+ if(tool=='running'||tool=='history'){[...nav.children].forEach(b=>b.classList.toggle('on',b.dataset.k==tool));const v=mk('div',{className:'view'});main.replaceChildren(v);return jobsView(v,tool)}
+ oldRender();
+ if(tool=='terminal'&&ROOTED)$('.view .sub').after(mk('div',{className:'rootbar',textContent:'Running as root: every command here has full control of this computer.'}));
+ if(!$('#cmd'))return;
+ $('#status').before(mk('button',{textContent:'Clear output',onclick:()=>{detach();delete current[tool];wipe();setStatus('Ready')}}));
+ if(NET.includes(tool)&&!ROOTED)$('#flags').after(mk('label',{className:'toggle'},mk('input',{type:'checkbox',id:'sudo',onchange:cmdPreview}),mk('span',{textContent:'Run as administrator (sudo). Type your password in the output box.'})));
+ if(tool=='tar'){const pick=dir=>{const i=mk('input',{type:'file',multiple:true,webkitdirectory:dir,onchange:()=>send([...i.files].map(f=>[f,f.webkitRelativePath||f.name]))});i.click()};
+  $('#pos').after(mk('div',{className:'row'},mk('button',{textContent:'Upload files',onclick:()=>pick(false)}),mk('button',{textContent:'Upload a folder',onclick:()=>pick(true)}),mk('span',{className:'note',textContent:'Uploads copy into the workspace. Or click the path box to pick something already on this computer.'})))}
+ if(current[tool])attach({attach:current[tool]});else{wipe()}
+};
+send=async function(list){
+ if(!list.length)return;const d=new FormData,tar=tool=='tar';
+ for(const [f] of list)d.append('files',f);d.append('paths',JSON.stringify(list.map(x=>x[1])));d.append('pack',tar?0:1);
+ setStatus('Uploading…','busy');
+ try{const j=await post('/api/upload',d);if($('#infile'))$('#infile').value=j.path;if(tar||tool=='scp'){S().p[0]=j.path;drawFlags()}setStatus('Ready: '+j.path)}catch(e){setStatus(typeof e.message=='string'?e.message:'Upload failed','err')}
+};
+
+// path suggestions
+let pickSeq=0;
+function hidePick(){pickSeq++;$('#pick')?.remove()}
+const isPath=i=>i.tagName=='INPUT'&&(['infile','outfile'].includes(i.id)||/^(folder or files|source|destination|name\.tar\.gz|path)/.test(i.placeholder));
+async function suggest(i){
+ const n=++pickSeq,v=i.value,cut=v.lastIndexOf('/')+1,dir=v.slice(0,cut),pre=v.slice(cut).toLowerCase();
+ const j=await api('/api/ls?dir='+encodeURIComponent(dir));if(n!=pickSeq||!i.isConnected)return;
+ $('#pick')?.remove();const r=i.getBoundingClientRect();
+ const box=mk('div',{id:'pick',onmousedown:e=>e.preventDefault()},mk('div',{className:'cwd',textContent:'You are in '+j.cwd+(j.error?' ('+j.error+')':'')}),
+  ...j.items.filter(([name])=>name.toLowerCase().startsWith(pre)).map(([name,isDir])=>mk('div',{textContent:(isDir?'📁 ':'📄 ')+name,onclick:()=>{i.value=dir+name+(isDir?'/':'');i.dispatchEvent(new Event('input',{bubbles:true}));if(!isDir)hidePick()}})));
+ box.style.cssText=`left:${r.left}px;top:${r.bottom+4}px;min-width:${Math.max(r.width,360)}px`;document.body.append(box);
+}
+for(const ev of ['focusin','input'])document.addEventListener(ev,e=>{if(isPath(e.target))suggest(e.target)});
+document.addEventListener('focusout',e=>{if(isPath(e.target))hidePick()});
+main.addEventListener('scroll',hidePick);
+
+// Running and History pages
+async function jobsView(v,kind){
+ const list=mk('div');v.append(mk('h1',{textContent:kind=='running'?'Running commands':'History'}),mk('p',{className:'sub',textContent:kind=='running'?'These keep running while you use other pages.':'Every command since the server started.'}),list);
+ if(kind=='history')list.before(mk('button',{textContent:'Clear history',onclick:()=>fetch('/api/history/clear',{method:'POST',headers:H})}));
+ const open=j=>{if(j.tool=='shell'){tool='terminal';render();connectShell(j.id)}else{current[j.tool]=j.id;tool=j.tool;render()}};
+ let last='';
+ while(v.isConnected){
+  const all=await api('/api/jobs'),rows=kind=='running'?all.filter(j=>j.exit===null):all,sig=JSON.stringify(rows);
+  if(sig!=last){last=sig;list.replaceChildren(...(rows.length?rows.map(j=>{const live=j.exit===null;return mk('div',{className:'card job'},
+   mk('span',{className:live?'live':'dot'+(j.exit===0?' on':'')}),mk('b',{textContent:j.tool}),mk('code',{textContent:j.cmd}),
+   mk('span',{textContent:`${new Date(j.start*1000).toLocaleTimeString()} · ${live?'running':'exit '+j.exit} · ${j.secs} s`}),
+   mk('button',{className:'primary',textContent:'View',onclick:()=>open(j)}),
+   live?mk('button',{textContent:'Stop',onclick:()=>stopJob(j.id)}):mk('button',{textContent:'Open tool',onclick:()=>{tool=j.tool=='shell'?'terminal':j.tool;render()}}))}):[mk('p',{className:'sub',textContent:kind=='running'?'Nothing is running.':'No commands yet.'})]))}
+  await new Promise(r=>setTimeout(r,1000));
+ }
+}
+for(const [k,ic,label] of [['running','🟢','Running'],['history','🕘','History']]){
+ const b=mk('button',{onclick:()=>{tool=k;render();document.body.classList.remove('sidebar-open')}},mk('span',{className:'ic',textContent:ic}),mk('span',{textContent:label}));b.dataset.k=k;nav.children[0].after(b)}
+
+// install commands for this system
+installCard=function(k){
+ const pair=INSTALL[k];if(!pair)return null;
+ let cmd=pair[OS=='Darwin'?1:0],where=OS=='Darwin'?'macOS':WSL?'Windows (run inside your WSL terminal)':'Linux';
+ if(OS=='Darwin'&&k=='cryptcat')cmd='sudo port install cryptcat';
+ return mk('div',{className:'install'},mk('b',{textContent:'Install on '+where}),mk('code',{textContent:cmd}),
+  mk('button',{textContent:'Copy',onclick:()=>navigator.clipboard.writeText(cmd)}),
+  ...(OS=='Darwin'&&k=='cryptcat'?[mk('div',{className:'note',textContent:'Needs MacPorts (macports.org).'})]:[]));
+};
+api('/api/tools').then(j=>{ROOTED=j.root;WSL=j.wsl}).catch(()=>{});
+</script>
+<style>.offline{background:#c62828;color:#fff;border-radius:16px;padding:22px 26px;margin:12px 0 18px;box-shadow:0 12px 30px #c6282855}.offline b{display:block;font-size:24px;margin-bottom:6px}.offline code{background:#0004;border-radius:6px;padding:2px 7px}</style>
+<script>
+let DEMO=false;const OFF='Server not running. Start server.py to run commands.';
+function startDemo(){
+ DEMO=true;T={"netstat": {"flags": [["-a", "All connections and listening ports", ""], ["-n", "Numeric addresses", ""], ["-t", "TCP", ""], ["-u", "UDP", ""], ["-l", "Listening sockets only", ""], ["-p", "PID and program name", ""], ["-r", "Routing table", ""], ["-i", "Network interfaces", ""], ["-e", "Extended info (-ie is like ifconfig)", ""], ["-s", "Protocol statistics", ""], ["-c", "Refresh continuously", ""], ["-W", "Wide addresses", ""], ["-o", "Timers", ""], ["-g", "Multicast groups", ""], ["-x", "Unix sockets", ""]], "path": null}, "netcat": {"flags": [["-l", "Listen for incoming connections", ""], ["-v", "Verbose output", ""], ["-vv", "More verbose output", ""], ["-n", "No DNS lookups", ""], ["-u", "Use UDP instead of TCP", ""], ["-p", "Local port", "port"], ["-z", "Scan only, send no data", ""], ["-w", "Timeout in seconds", "seconds"], ["-k", "Keep listening (OpenBSD nc)", ""], ["-s", "Source address", "ip"], ["-4", "IPv4 only", ""], ["-6", "IPv6 only", ""], ["-i", "Delay between lines or ports", "seconds"], ["-N", "Close after input ends (OpenBSD)", ""], ["-q", "Quit N seconds after input ends (traditional)", "seconds"]], "path": null}, "nc.traditional": {"flags": [["-l", "Listen for incoming connections", ""], ["-v", "Verbose output", ""], ["-vv", "More verbose output", ""], ["-n", "No DNS lookups", ""], ["-u", "Use UDP instead of TCP", ""], ["-p", "Local port", "port"], ["-z", "Scan only, send no data", ""], ["-w", "Timeout in seconds", "seconds"], ["-k", "Keep listening (OpenBSD nc)", ""], ["-s", "Source address", "ip"], ["-4", "IPv4 only", ""], ["-6", "IPv6 only", ""], ["-i", "Delay between lines or ports", "seconds"], ["-N", "Close after input ends (OpenBSD)", ""], ["-q", "Quit N seconds after input ends (traditional)", "seconds"], ["-e", "Run a program on connect \u2014 not offered here: it turns this tool into a remote-shell backdoor for whoever connects", "disabled"]], "path": null}, "cryptcat": {"flags": [["-l", "Listen", ""], ["-v", "Verbose", ""], ["-vv", "More verbose", ""], ["-n", "No DNS", ""], ["-u", "UDP", ""], ["-p", "Local port", "port"], ["-w", "Timeout", "seconds"], ["-z", "Scan only", ""], ["-k", "Shared key (default key is public: always set one)", "secret"]], "path": null}, "ncat": {"flags": [["-l", "Listen for incoming connections", ""], ["-v", "Verbose output", ""], ["-vv", "More verbose output", ""], ["-n", "No DNS lookups", ""], ["-u", "Use UDP instead of TCP", ""], ["-p", "Local port", "port"], ["-z", "Scan only, send no data", ""], ["-w", "Timeout in seconds", "seconds"], ["-k", "Keep listening (OpenBSD nc)", ""], ["-s", "Source address", "ip"], ["-4", "IPv4 only", ""], ["-6", "IPv6 only", ""], ["--allow", "Allow only these IPs or CIDRs, comma separated", "list"], ["--deny", "Refuse these IPs or CIDRs", "list"], ["--ssl", "Encrypt with TLS", ""], ["--ssl-verify", "Verify the peer certificate", ""], ["--ssl-cert", "Certificate file", "path"], ["--ssl-key", "Private key file", "path"], ["--ssl-trustfile", "CA certificates file", "path"], ["--recv-only", "Receive only", ""], ["--send-only", "Send only", ""], ["--max-conns", "Connection limit", "number"], ["-d", "Do not read stdin", ""]], "path": null}, "ssh": {"flags": [["-p", "Remote port", "port"], ["-i", "Private key file path", "path"], ["-v", "Verbose", ""], ["-vv", "More debugging", ""], ["-vvv", "Maximum debugging", ""], ["-X", "X11 forwarding (exposes your display)", ""], ["-Y", "Trusted X11 forwarding (higher risk)", ""], ["-L", "Local port forward", "8080:localhost:80"], ["-R", "Remote forward (opens a port on the server)", "9000:localhost:3000"], ["-D", "SOCKS proxy", "port"], ["-N", "No remote command", ""], ["-T", "No terminal", ""], ["-t", "Force terminal", ""], ["-C", "Compression", ""], ["-4", "IPv4 only", ""], ["-6", "IPv6 only", ""], ["-J", "Jump through host", "user@host"]], "path": null}, "scp": {"flags": [["-P", "Remote port", "port"], ["-r", "Copy folders recursively", ""], ["-p", "Keep times and modes", ""], ["-v", "Verbose", ""], ["-C", "Compression", ""], ["-i", "Private key file path", "path"], ["-q", "Quiet", ""], ["-l", "Bandwidth limit, Kbit/s", "number"], ["-3", "Remote to remote through this computer", ""], ["-O", "Use legacy SCP protocol", ""]], "path": null}, "tar": {"flags": [["-c", "Create an archive", ""], ["-x", "Extract (only into an empty workspace; use Safe extract for untrusted files)", ""], ["-t", "List contents", ""], ["-z", "GZIP compression", ""], ["-v", "Show each file", ""], ["-k", "Never overwrite files", ""], ["--exclude=*.log", "Skip .log files", ""], ["-f", "Archive file name (keep this last)", "name.tar.gz"]], "path": null}};OS=/Mac/.test(navigator.platform)?'Darwin':/Win/.test(navigator.platform)?'Windows':'Linux';
+ window.fetch=async u=>({ok:true,json:async()=>String(u).includes('jobs')?[]:String(u).includes('/ls')?{cwd:'(server not running)',items:[]}:{lines:[]}});
+ installCard=()=>null;
+ const say=()=>{setStatus(OFF,'err')};
+ attach=()=>{wipe();term.writeln('\x1b[31m'+OFF+'\x1b[0m');say()};
+ connectShell=()=>{shell.reset();shell.writeln('\x1b[31m'+OFF+'\x1b[0m')};
+ stopRun=say;send=async()=>say();unpack=async()=>say();
+ const inner=render;
+ render=function(){
+  inner();const v=main.firstElementChild;if(!v)return;
+  const box=mk('div',{className:'offline',role:'alert'},mk('b',{textContent:'⚠️ Server not running'}),mk('span',{textContent:'This is a preview: you can explore every page and build commands. To run them, download the project and start '}),mk('code',{textContent:'python3 server.py'}),mk('span',{textContent:' on your own computer.'}));
+  const sub=v.querySelector('.sub');sub?sub.after(box):v.prepend(box);
+  if(tool=='dashboard'){
+   v.querySelectorAll('.grid .card p').forEach(p=>p.textContent='Needs the server to run');
+   v.querySelectorAll('.grid .dot').forEach(d=>d.classList.add('on'));
+   const h=v.querySelector('.hero');if(h){h.querySelector('b').textContent='8 tools';h.querySelector('b+div').textContent='in one network workbench'}
+  }else v.querySelectorAll('.sub').forEach(p=>{if(/Not installed|Found at/.test(p.textContent))p.textContent='Command builder preview'});
+ };
+ render();
+}
+addEventListener('DOMContentLoaded',async()=>{
+ try{const r=await fetch('/api/tools',{headers:H});
+  if(r.status==403){main.innerHTML='<p style="padding:40px">Open the full link printed by server.py (it includes a security token after the #).</p>';return}
+  if(!r.ok)throw 0;const j=await r.json();T=j.tools;OS=j.os;render()}
+ catch{startDemo()}
+});
+</script>
